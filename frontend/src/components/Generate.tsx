@@ -35,7 +35,7 @@ function Generate() {
 
     try {
       const response = await axios.post(
-        `${api}`,
+        `${api}/generate-content`,
         { prompt },
         {
           headers: {
