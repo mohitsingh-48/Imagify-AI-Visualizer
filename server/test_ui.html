@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AI Image Generator – Local Test</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: sans-serif; background: #0f0f0f; color: #eee; display: flex; flex-direction: column; align-items: center; padding: 40px 20px; min-height: 100vh; }
+    h1 { margin-bottom: 8px; font-size: 1.6rem; }
+    p.sub { color: #888; margin-bottom: 28px; font-size: 0.9rem; }
+
+    .input-row { display: flex; gap: 10px; width: 100%; max-width: 600px; margin-bottom: 32px; }
+    input { flex: 1; padding: 12px 16px; border-radius: 8px; border: 1px solid #333; background: #1a1a1a; color: #eee; font-size: 1rem; outline: none; }
+    input:focus { border-color: #6c63ff; }
+    button { padding: 12px 24px; border-radius: 8px; border: none; background: #6c63ff; color: #fff; font-size: 1rem; cursor: pointer; transition: background 0.2s; }
+    button:hover { background: #574fd6; }
+    button:disabled { background: #444; cursor: not-allowed; }
+
+    #status { margin-bottom: 20px; font-size: 0.9rem; color: #aaa; min-height: 20px; }
+    #status.error { color: #ff6b6b; }
+
+    .section-title { align-self: flex-start; max-width: 860px; width: 100%; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; color: #666; margin-bottom: 10px; }
+
+    .best-box { width: 100%; max-width: 860px; background: #1a1a1a; border: 1px solid #6c63ff; border-radius: 12px; padding: 16px; margin-bottom: 32px; display: none; }
+    .best-box img { width: 100%; max-width: 512px; border-radius: 8px; display: block; margin: 0 auto 12px; }
+    .best-box .meta { text-align: center; font-size: 0.85rem; color: #aaa; }
+    .best-box .meta span { color: #6c63ff; font-weight: bold; }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; width: 100%; max-width: 860px; }
+    .card { background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 10px; overflow: hidden; }
+    .card img { width: 100%; display: block; }
+    .card .info { padding: 8px 10px; font-size: 0.78rem; color: #888; }
+    .card .info b { color: #ccc; }
+  </style>
+</head>
+<body>
+
+  <h1>🖼 AI Image Generator</h1>
+  <p class="sub">Calls your local backend at <code>localhost:3000</code></p>
+
+  <div class="input-row">
+    <input id="promptInput" type="text" placeholder="Enter a prompt e.g. a sunset over mountains" />
+    <button id="generateBtn" onclick="generate()">Generate</button>
+  </div>
+
+  <div id="status"></div>
+
+  <!-- Best image -->
+  <div class="section-title" id="bestLabel" style="display:none">⭐ Best Image</div>
+  <div class="best-box" id="bestBox">
+    <img id="bestImg" src="" alt="best image" />
+    <div class="meta">Model: <span id="bestModel"></span> &nbsp;|&nbsp; Score: <span id="bestScore"></span></div>
+  </div>
+
+  <!-- All images -->
+  <div class="section-title" id="allLabel" style="display:none">All Generated Images</div>
+  <div class="grid" id="grid"></div>
+
+  <script>
+    async function generate() {
+      const prompt = document.getElementById('promptInput').value.trim();
+      const status = document.getElementById('status');
+      const btn = document.getElementById('generateBtn');
+
+      if (!prompt) {
+        status.textContent = '⚠ Please enter a prompt.';
+        status.className = 'error';
+        return;
+      }
+
+      btn.disabled = true;
+      status.className = '';
+      status.textContent = '⏳ Generating images...';
+      document.getElementById('bestBox').style.display = 'none';
+      document.getElementById('bestLabel').style.display = 'none';
+      document.getElementById('allLabel').style.display = 'none';
+      document.getElementById('grid').innerHTML = '';
+
+      try {
+        const res = await fetch('http://localhost:3000/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt })
+        });
+
+        if (!res.ok) {
+          const err = await res.json();
+          throw new Error(err.error || `HTTP ${res.status}`);
+        }
+
+        const data = await res.json();
+        status.textContent = `✅ Done — ${data.all_images.length} images generated.`;
+
+        // Best image
+        document.getElementById('bestImg').src = data.best_image.url;
+        document.getElementById('bestModel').textContent = data.best_image.model;
+        document.getElementById('bestScore').textContent = data.best_image.score.toFixed(4);
+        document.getElementById('bestBox').style.display = 'block';
+        document.getElementById('bestLabel').style.display = 'block';
+
+        // All images grid
+        const grid = document.getElementById('grid');
+        data.all_images.forEach((img, i) => {
+          grid.innerHTML += `
+            <div class="card">
+              <img src="${img.url}" alt="image ${i + 1}" />
+              <div class="info">
+                <b>${img.model}</b><br/>
+                Score: ${img.score.toFixed(4)}
+              </div>
+            </div>`;
+        });
+        document.getElementById('allLabel').style.display = 'block';
+
+      } catch (err) {
+        status.textContent = `❌ Error: ${err.message}`;
+        status.className = 'error';
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    document.getElementById('promptInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') generate();
+    });
+  </script>
+
+</body>
+</html>
